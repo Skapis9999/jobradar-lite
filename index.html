@@ -10,6 +10,8 @@
 <title>JobRadar Lite: AI / ML jobs, a tailored CV and letter with your own AI key</title>
 <meta name="description" content="Browse AI and machine-learning jobs, or paste your own, and get a tailored one-page CV and motivation letter written from your documents with your own Claude API key. Runs in your browser.">
 <link rel="stylesheet" href="css/app.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<script src="js/boot.js"></script>
 </head>
 <body>
 <header class="top">
@@ -22,6 +24,7 @@
   </nav>
   <button id="add-job" class="primary">Add job</button>
 </header>
+<div id="boot-error" class="boot-error" hidden></div>
 <div id="banner" class="banner" hidden></div>
 
 <main id="view-jobs" class="view jobs">
@@ -42,13 +45,14 @@
         </select>
       </div>
       <details class="hide-box">
-        <summary>Hide…</summary>
+        <summary>Hide… <span id="f-hidden" class="muted small"></span></summary>
+        <label><input type="checkbox" class="f-hide" value="academic"> Academic (PhD, postdoc, professor, lecturer, university research)</label>
         <label><input type="checkbox" class="f-hide" value="senior"> Senior, lead, 5+ years</label>
         <label><input type="checkbox" class="f-hide" value="junior"> Junior</label>
         <label><input type="checkbox" class="f-hide" value="graduate"> Graduate / trainee</label>
         <label><input type="checkbox" class="f-hide" value="intern"> Internships</label>
         <label><input type="checkbox" class="f-hide" value="student"> Student / thesis</label>
-        <label><input type="checkbox" class="f-hide" value="phd"> PhD / postdoc</label>
+        
         <label><input type="checkbox" class="f-hide" value="dutch"> Dutch required</label>
       </details>
       <label class="inline"><input type="checkbox" id="f-mine"> Only jobs I added or worked on</label>

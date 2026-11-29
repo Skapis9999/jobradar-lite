@@ -140,3 +140,4 @@ dialog label { display: grid; gap: .2rem; margin: .5rem 0; font-size: .9rem; }
   #print-root .page { box-shadow: none; }
 }
 @media screen { #print-root { position: absolute; left: -10000px; } }
+.boot-error { padding: .8rem 1.2rem; background: color-mix(in srgb, var(--danger) 14%, var(--panel)); border-bottom: 1px solid var(--danger); }

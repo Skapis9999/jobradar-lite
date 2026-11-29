@@ -7,11 +7,11 @@ import { esc, cvHTML, letterHTML, measure, printPage } from "./cv.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const REGIONS = { nl: "Netherlands", abroad: "BE / DE / remote EU", other: "Elsewhere", unknown: "Location unclear" };
-const LEVELS = { senior: "Senior+", phd: "PhD / postdoc", intern: "Internship", student: "Student / thesis",
+const LEVELS = { senior: "Senior+", phd: "PhD / postdoc", academic: "Academic", intern: "Internship", student: "Student / thesis",
   graduate: "Graduate / trainee", junior: "Junior" };
 const PAGE = 100;
 
-let jobs = [], byId = new Map(), shown = PAGE, selected = null, generated = "";
+let jobs = [], byId = new Map(), shown = PAGE, selected = null, generated = "", loaded = false;
 const busy = new Map(); // job id -> what is running
 
 // ---------------------------------------------------------------- data
@@ -29,6 +29,7 @@ async function loadJobs() {
   const custom = store.customJobs().map((j) => ({ ...j, custom: true }));
   jobs = [...custom, ...listed];
   byId = new Map(jobs.map((j) => [String(j.id), j]));
+  loaded = true;
 }
 
 async function description(job) {
@@ -40,6 +41,13 @@ async function description(job) {
 }
 
 // ---------------------------------------------------------------- job list
+
+const DEFAULT_HIDE = ["academic"];
+
+function initHide() {
+  const hide = new Set(store.get("hide", DEFAULT_HIDE));
+  for (const c of document.querySelectorAll(".f-hide")) c.checked = hide.has(c.value);
+}
 
 function filters() {
   return {
@@ -55,6 +63,7 @@ function matches(j, f) {
   if (f.region && j.region !== f.region && !j.custom) return false;
   if (j.level && f.hide.has(j.level)) return false;
   if (f.hide.has("dutch") && j.dutch) return false;
+  if (f.hide.has("academic") && (j.academic || j.level === "phd")) return false;
   if (f.mine && !j.custom && !Object.keys(store.result(j.id)).length) return false;
   if (f.q) {
     const hay = `${j.title} ${j.company} ${j.city} ${j.country}`.toLowerCase();
@@ -64,12 +73,18 @@ function matches(j, f) {
 }
 
 function renderList() {
+  if (!loaded) {
+    $("#job-list").innerHTML = `<li class="empty">Loading jobs…</li>`;
+    return;
+  }
   const f = filters();
   let list = jobs.filter((j) => matches(j, f));
   if (f.sort === "fit") {
     const s = (j) => store.result(j.id).score?.fit_score ?? -1;
     list = list.slice().sort((a, b) => s(b) - s(a));
   }
+  const n = f.hide.size;
+  $("#f-hidden").textContent = n ? `(${n} hidden)` : "";
   $("#f-count").textContent = `${list.length} jobs` + (generated ? ` · list updated ${generated}` : "");
   $("#job-list").innerHTML = list.slice(0, shown).map((j) => {
     const r = store.result(j.id);
@@ -78,6 +93,7 @@ function renderList() {
       r.cv ? `<span class="badge ready" title="CV ready">CV</span>` : "",
       j.custom ? `<span class="badge">added</span>` : "",
       j.level ? `<span class="badge muted">${esc(LEVELS[j.level] || j.level)}</span>` : "",
+      j.academic && j.level !== "phd" ? `<span class="badge muted">Academic</span>` : "",
       j.dutch ? `<span class="badge muted">Dutch</span>` : "",
     ].join("");
     return `<li><button class="job${String(j.id) === String(selected) ? " active" : ""}" data-id="${esc(j.id)}">
@@ -483,10 +499,13 @@ async function main() {
   banner();
   window.addEventListener("hashchange", route);
   route();
-  await loadJobs();
+  initHide();
   const refresh = () => { shown = PAGE; renderList(); };
   for (const id of ["f-q", "f-region", "f-mine", "f-sort"]) $("#" + id).addEventListener("input", refresh);
-  for (const c of document.querySelectorAll(".f-hide")) c.addEventListener("change", refresh);
+  for (const c of document.querySelectorAll(".f-hide")) c.addEventListener("change", () => {
+    store.set("hide", [...document.querySelectorAll(".f-hide:checked")].map((x) => x.value));
+    refresh();
+  });
   $("#more").addEventListener("click", () => { shown += PAGE; renderList(); });
   $("#job-list").addEventListener("click", (e) => {
     const b = e.target.closest("button.job");
@@ -525,7 +544,10 @@ async function main() {
     store.saveResult(selected, r);
   }, 400));
   window.addEventListener("resize", debounce(() => scalePreview($("#out-cv") || document.body), 150));
+  window.jrlStarted = true; // js/boot.js shows a message if this never happens
   select(null);
+  await loadJobs();
+  renderList();
 }
 
 main();

@@ -15,6 +15,7 @@ companies) are NOT applied: those jobs are kept and labelled so visitors can fil
 """
 import argparse
 import json
+import re
 import sqlite3
 import sys
 from datetime import date
@@ -23,7 +24,17 @@ from pathlib import Path
 SITE = Path(__file__).resolve().parent.parent
 DROP = {"duplicate", "title_not_relevant", "no_description", "other_language", "closed_at_company",
         "refugee_only", "plc"}
+# Academic jobs (hidden by default on the site): an academic title, or a research role at a university / UMC.
+ACADEMIC_TITLE = re.compile(
+    r"\b(ph\.?\s?d|doctoral|doctorate|postdoc\w*|post-doc\w*|promovendus|professor\w*|lecturer|docent|hoogleraar|"
+    r"tenure[- ]track|faculty|universitair|wetenschappelijk|research (assistant|associate|fellow))", re.I)
+ACADEMIC_EMPLOYER = re.compile(r"universit|universiteit|hogeschool|\bumc\b|medical cent|medisch centrum", re.I)
+RESEARCH_ROLE = re.compile(r"research|onderzoe|scientist|wetenschap", re.I)
 MIN_SIGNAL = 3  # ML + GenAI terms needed to count as an AI / ML job (JobRadar uses 2, but has its LLM as a second filter)
+
+
+def academic(title: str, company: str) -> bool:
+    return bool(ACADEMIC_TITLE.search(title) or (ACADEMIC_EMPLOYER.search(company or "") and RESEARCH_ROLE.search(title)))
 
 
 def main():
@@ -80,7 +91,7 @@ def main():
     desc_dir = out / "desc"
     desc_dir.mkdir(parents=True, exist_ok=True)
     fields = ["id", "title", "company", "city", "country", "region", "url", "posted", "lang", "dutch", "years",
-              "level"]
+              "level", "academic"]
     index, keep = [], set()
     for r, a in sorted(jobs, key=lambda p: p[0]["posted_at"] or p[0]["first_seen"] or "", reverse=True):
         title = r["title"]
@@ -90,7 +101,7 @@ def main():
                  else "senior" if facts.SENIOR_TITLE.search(title) or (a["years_required"] or 0) >= 5 else "")
         index.append([r["id"], title, r["company"], r["city"] or "", r["country"] or "", r["region"] or "unknown",
                       r["url"], (r["posted_at"] or r["first_seen"] or "")[:10], a["lang"] or "",
-                      1 if a["dutch_required"] else 0, a["years_required"], level])
+                      1 if a["dutch_required"] else 0, a["years_required"], level, 1 if academic(title, r["company"]) else 0])
         name = f"{r['id']}.md"
         keep.add(name)
         p = desc_dir / name
