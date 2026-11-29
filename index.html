@@ -3,16 +3,159 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JobRadar Lite</title>
-<style>
-  body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 4rem auto; padding: 0 1rem; line-height: 1.5; color: #222; }
-  @media (prefers-color-scheme: dark) { body { background: #111; color: #ddd; } a { color: #8ab4f8; } }
-</style>
+<!-- Scripts only from this site; network calls only to this site and api.anthropic.com. This keeps a visitor's
+     API key from being sent anywhere else, even if a job ad contained something malicious. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.anthropic.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>JobRadar Lite: AI / ML jobs, a tailored CV and letter with your own AI key</title>
+<meta name="description" content="Browse AI and machine-learning jobs, or paste your own, and get a tailored one-page CV and motivation letter written from your documents with your own Claude API key. Runs in your browser.">
+<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<h1>JobRadar Lite</h1>
-<p>Coming soon: browse AI / ML jobs and get a tailored CV and motivation letter written from your own documents,
-with your own AI model. Everything runs in your browser.</p>
-<p><a href="https://skapis9999.github.io/">Back to Christos Skapetis' site</a></p>
+<header class="top">
+  <a class="brand" href="#jobs">JobRadar <span>Lite</span></a>
+  <nav>
+    <a href="#jobs">Jobs</a>
+    <a href="#docs">My documents</a>
+    <a href="#settings">Settings</a>
+    <a href="#about">How it works</a>
+  </nav>
+  <button id="add-job" class="primary">Add job</button>
+</header>
+<div id="banner" class="banner" hidden></div>
+
+<main id="view-jobs" class="view jobs">
+  <aside class="list-pane">
+    <div class="filters">
+      <input id="f-q" type="search" placeholder="Search title, company, city" aria-label="Search">
+      <div class="row">
+        <select id="f-region" aria-label="Region">
+          <option value="">All locations</option>
+          <option value="nl">Netherlands</option>
+          <option value="abroad">Belgium, Germany, remote EU</option>
+          <option value="other">Elsewhere</option>
+          <option value="unknown">Location unclear</option>
+        </select>
+        <select id="f-sort" aria-label="Sort">
+          <option value="new">Newest first</option>
+          <option value="fit">Best fit first</option>
+        </select>
+      </div>
+      <details class="hide-box">
+        <summary>Hide…</summary>
+        <label><input type="checkbox" class="f-hide" value="senior"> Senior, lead, 5+ years</label>
+        <label><input type="checkbox" class="f-hide" value="junior"> Junior</label>
+        <label><input type="checkbox" class="f-hide" value="graduate"> Graduate / trainee</label>
+        <label><input type="checkbox" class="f-hide" value="intern"> Internships</label>
+        <label><input type="checkbox" class="f-hide" value="student"> Student / thesis</label>
+        <label><input type="checkbox" class="f-hide" value="phd"> PhD / postdoc</label>
+        <label><input type="checkbox" class="f-hide" value="dutch"> Dutch required</label>
+      </details>
+      <label class="inline"><input type="checkbox" id="f-mine"> Only jobs I added or worked on</label>
+      <div id="f-count" class="muted small"></div>
+    </div>
+    <ul id="job-list" class="job-list"></ul>
+    <button id="more" class="more" hidden>Show more</button>
+  </aside>
+  <section id="detail" class="detail-pane"></section>
+</main>
+
+<main id="view-docs" class="view narrow" hidden>
+  <h2>My documents</h2>
+  <p class="muted">Stored only in this browser. They are sent to Anthropic only when you score a job or write a CV or
+    letter. <span id="st-saved"></span></p>
+
+  <h3>1. Your full CV <span class="req">required</span></h3>
+  <p class="hint">Upload your most complete CV (PDF, Word .docx or text). Everything in it may be used, nothing else:
+    the AI never invents experience. Longer is better: include every job, project, result and skill, even ones you
+    usually leave out. Each tailored CV picks what fits.</p>
+  <input type="file" id="file-cv" accept=".pdf,.docx,.txt,.md,.tex">
+  <div id="st-cv" class="muted small"></div>
+  <textarea id="doc-cv" rows="14" placeholder="…or paste your CV text here"></textarea>
+
+  <h3>2. Earlier motivation letters <span class="opt">optional</span></h3>
+  <p class="hint">One or more letters you wrote before. They teach the AI your voice and give it background stories
+    (why you chose your field, what drives you). You can add several files.</p>
+  <input type="file" id="file-letters" accept=".pdf,.docx,.txt,.md" multiple>
+  <div id="st-letters" class="muted small"></div>
+  <textarea id="doc-letters" rows="10" placeholder="…or paste a letter here"></textarea>
+
+  <h3>3. What you are looking for <span class="opt">optional</span></h3>
+  <p class="hint">Used for the fit score. For example: roles you want and don't want, level, where you can work,
+    languages you speak, domains you like.</p>
+  <textarea id="doc-wishes" rows="6" placeholder="e.g. Computer vision or ML engineer, 0-3 years of experience. Netherlands or remote. English and Greek, no Dutch yet. Interested in robotics and healthcare; not in ad-tech."></textarea>
+
+  <h3>4. Rules for your CV and letters <span class="opt">optional</span></h3>
+  <p class="hint">Things the AI must always do or never do.</p>
+  <textarea id="doc-rules" rows="5" placeholder="e.g. No GPA. British spelling. Always include my GitHub. Never mention salary."></textarea>
+</main>
+
+<main id="view-settings" class="view narrow" hidden>
+  <h2>Settings</h2>
+  <h3>Your Anthropic API key</h3>
+  <p class="hint">Get one at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a>
+    (you pay Anthropic directly for what you use; a CV + letter costs roughly $0.20-$1 with Opus, about half with Sonnet; the app shows what each job cost). The key is
+    sent only to api.anthropic.com, from your browser. Tip: create a separate key for this site with a low spending
+    limit, and delete it when you are done.</p>
+  <div class="row">
+    <input id="set-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" aria-label="API key">
+    <button id="set-test">Save and test</button>
+  </div>
+  <label class="inline"><input type="checkbox" id="set-remember"> Remember the key on this device (otherwise it is forgotten when you close the tab)</label>
+  <div id="st-key" class="muted small"></div>
+
+  <h3>Model</h3>
+  <select id="set-model" aria-label="Model"></select>
+  <label class="inline"><input type="checkbox" id="set-research"> Let Claude search the web for facts about the company before writing a letter (about $0.01-0.04 per letter extra)</label>
+
+  <h3>Your data</h3>
+  <p class="hint">Your key, documents, added jobs, scores, CVs and letters are stored in this browser only. Nothing is
+    stored on a server of this site.</p>
+  <button id="set-clear" class="danger">Delete everything stored in this browser</button>
+</main>
+
+<main id="view-about" class="view narrow" hidden>
+  <h2>How it works</h2>
+  <ol>
+    <li><b>Jobs.</b> The list holds AI, machine-learning and computer-vision openings collected by
+      <a href="https://skapis9999.github.io/projects/jobradar.html" target="_blank" rel="noopener">JobRadar</a>,
+      mostly in the Netherlands and nearby, updated now and then. Found a job somewhere else? Use <b>Add job</b> and
+      paste the ad.</li>
+    <li><b>Your documents.</b> Add your full CV, and optionally earlier letters, your wishes and your rules.</li>
+    <li><b>Score my fit</b> gives a 0-100 score with matches, gaps and red flags, judged against your CV.</li>
+    <li><b>Write CV + letter</b> writes a one-page CV for that job from your CV, checks that it fits on one A4 page
+      (and asks the AI to shorten or fill it if not), then writes a motivation letter. You can revise both by
+      saying what to change, edit the letter yourself, and save each as a PDF.</li>
+  </ol>
+  <h3>Privacy</h3>
+  <p>This site has no server: it is a static page. Your API key and documents stay in your browser and are sent only
+    to Anthropic's API when you press a button. Anthropic's
+    <a href="https://www.anthropic.com/legal/commercial-terms" target="_blank" rel="noopener">API terms</a> apply to
+    what you send. The page only allows network requests to itself and api.anthropic.com.</p>
+  <h3>Honesty</h3>
+  <p>The AI is told to use only facts from your CV and to list what the job asks that you don't have, instead of
+    adding it. Still, read everything before you send it: you are the one applying.</p>
+  <p class="muted small">Job ads belong to their employers; follow the link to the original ad to apply.
+    <a href="https://github.com/Skapis9999/jobradar-lite" target="_blank" rel="noopener">Source code</a> ·
+    <a href="https://skapis9999.github.io/" target="_blank" rel="noopener">Made by Christos Skapetis</a></p>
+</main>
+
+<dialog id="add-dialog">
+  <form id="add-form">
+    <h2>Add a job</h2>
+    <p class="hint">Paste an ad you found anywhere. It is stored only in this browser.</p>
+    <label>Job title <input name="title" required></label>
+    <label>Company <input name="company" required></label>
+    <label>Location <input name="location"></label>
+    <label>Link to the ad <input name="url" type="url" placeholder="https://…"></label>
+    <label>Ad text <textarea name="ad" rows="12" required placeholder="Paste the full job ad here"></textarea></label>
+    <div class="actions">
+      <button type="button" id="add-cancel">Cancel</button>
+      <button class="primary">Add job</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
 </body>
 </html>
