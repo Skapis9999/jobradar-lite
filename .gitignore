@@ -1,0 +1,5 @@
+# Never commit personal data or keys
+*.sqlite
+secrets*
+.env
+node_modules/
