@@ -491,6 +491,7 @@ function route() {
   const view = ["jobs", "docs", "settings", "about"].includes(h) ? h : "jobs";
   for (const v of document.querySelectorAll(".view")) v.hidden = v.id !== "view-" + view;
   for (const a of document.querySelectorAll("nav a")) a.classList.toggle("active", a.getAttribute("href") === "#" + view);
+  window.scrollTo(0, 0);
 }
 
 async function main() {
